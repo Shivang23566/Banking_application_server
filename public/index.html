@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaBank — REST API Showcase</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">NB</div>
+      <div>
+        <h1>NovaBank <span class="badge">REST API Showcase</span></h1>
+        <p class="subtitle">Node.js · Express · PostgreSQL · Prisma ORM · Real-Time SSE</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="sseStatus" class="pill pill-muted">SSE: Disconnected</span>
+      <span id="userBadge" class="pill pill-muted">Not signed in</span>
+      <button id="logoutBtn" class="btn btn-ghost hidden" type="button">Sign out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth View -->
+    <section id="authSection" class="card auth-card">
+      <div class="tabs">
+        <button class="tab active" data-auth-tab="login" type="button">Sign In</button>
+        <button class="tab" data-auth-tab="register" type="button">Create User</button>
+      </div>
+
+      <form id="loginForm" class="form">
+        <h2>Welcome back</h2>
+        <p class="muted">Sign in to manage accounts, run transactions, and stream live updates.</p>
+        <label>
+          Email
+          <input type="email" id="loginEmail" placeholder="alex@example.com" required />
+        </label>
+        <label>
+          Password
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </label>
+        <button class="btn btn-primary" type="submit">Sign In</button>
+      </form>
+
+      <form id="registerForm" class="form hidden">
+        <h2>Register Customer</h2>
+        <p class="muted">Create a new banking customer and receive a JWT session token.</p>
+        <label>
+          Full Name
+          <input type="text" id="regName" placeholder="Alex Rivera" required minlength="2" />
+        </label>
+        <label>
+          Email
+          <input type="email" id="regEmail" placeholder="alex@example.com" required />
+        </label>
+        <label>
+          Password (min 8 chars)
+          <input type="password" id="regPassword" placeholder="Password123!" required minlength="8" />
+        </label>
+        <button class="btn btn-primary" type="submit">Create Account &amp; Sign In</button>
+      </form>
+      <div id="authMessage" class="alert hidden"></div>
+    </section>
+
+    <!-- Dashboard View -->
+    <section id="dashboardSection" class="dashboard hidden">
+      <div class="grid-top">
+        <!-- Accounts List & Creation -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Your Accounts</h2>
+            <button id="refreshAccountsBtn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+          </div>
+          <div id="accountsList" class="accounts-list"></div>
+
+          <form id="createAccountForm" class="inline-form">
+            <h3>Open New Account</h3>
+            <div class="form-row">
+              <select id="newAccountType">
+                <option value="CHECKING">Checking</option>
+                <option value="SAVINGS">Savings</option>
+              </select>
+              <input type="number" id="newInitialDeposit" min="0" step="0.01" placeholder="Initial deposit ($)" value="500" />
+              <button class="btn btn-primary" type="submit">Open</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Selected Account & Actions -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="muted small">Active Account</span>
+              <h2 id="activeAccountTitle">Select an account</h2>
+            </div>
+            <div class="status-controls">
+              <select id="accountStatusSelect" disabled>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="FROZEN">FROZEN</option>
+                <option value="CLOSED">CLOSED</option>
+              </select>
+              <button id="updateStatusBtn" class="btn btn-ghost btn-sm" type="button" disabled>Update</button>
+            </div>
+          </div>
+
+          <div class="balance-banner">
+            <div>
+              <span class="muted small">Available Balance</span>
+              <div id="activeBalance" class="balance-value">$0.00</div>
+            </div>
+            <div class="text-right">
+              <span class="muted small">Account Number</span>
+              <div id="activeAccountNumber" class="mono">—</div>
+            </div>
+          </div>
+
+          <div class="tabs">
+            <button class="tab active" data-tx-tab="deposit" type="button">Deposit</button>
+            <button class="tab" data-tx-tab="withdraw" type="button">Withdraw</button>
+            <button class="tab" data-tx-tab="transfer" type="button">Transfer</button>
+          </div>
+
+          <form id="txForm" class="form">
+            <div id="transferTargetGroup" class="hidden">
+              <label>
+                Destination Account Number
+                <input type="text" id="toAccountNumber" placeholder="10XXXXXXXX" />
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="flex-1">
+                Amount ($)
+                <input type="number" id="txAmount" min="0.01" step="0.01" placeholder="100.00" required />
+              </label>
+              <label class="flex-2">
+                Description
+                <input type="text" id="txDescription" placeholder="Optional note" />
+              </label>
+            </div>
+            <button id="txSubmitBtn" class="btn btn-primary" type="submit" disabled>Submit Deposit</button>
+          </form>
+
+          <div id="txMessage" class="alert hidden"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Grid: History + Live API & SSE Log -->
+      <div class="grid-bottom">
+        <div class="card">
+          <div class="card-header">
+            <h2>Transaction History</h2>
+            <button id="refreshTxBtn" class="btn btn-ghost btn-sm" type="button">Reload</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Type</th>
+                  <th>Amount</th>
+                  <th>Balance After</th>
+                  <th>Description</th>
+                  <th>Time</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody">
+                <tr><td colspan="5" class="muted">No transactions yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live API &amp; SSE Telemetry</h2>
+            <button id="clearLogBtn" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          </div>
+          <div id="telemetryLog" class="telemetry-log"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

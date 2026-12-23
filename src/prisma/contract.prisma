@@ -1,0 +1,45 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+model User {
+  id           Int                @id @default(autoincrement())
+  name         String
+  email        String             @unique
+  passwordHash String
+  accounts     Account[]
+  createdAt    DateTime           @default(now()) @onCreate(now())
+  updatedAt    temporal.UpdatedAt
+}
+
+model Account {
+  id            Int                @id @default(autoincrement())
+  accountNumber String             @unique
+  accountType   String             @default("CHECKING")
+  status        String             @default("ACTIVE")
+  balance       NumericBigNumber(15, 2) @default(0)
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId        Int
+  transactions  Transaction[]      @relation("AccountTransactions")
+  createdAt     DateTime           @default(now()) @onCreate(now())
+  updatedAt     temporal.UpdatedAt
+
+  @@index([userId])
+}
+
+model Transaction {
+  id               Int      @id @default(autoincrement())
+  type             String
+  amount           NumericBigNumber(15, 2)
+  balanceAfter     NumericBigNumber(15, 2)
+  description      String?
+  account          Account  @relation("AccountTransactions", fields: [accountId], references: [id], onDelete: Cascade)
+  accountId        Int
+  relatedAccountId Int?
+  createdAt        DateTime @default(now()) @onCreate(now())
+
+  @@index([accountId, createdAt])
+}
